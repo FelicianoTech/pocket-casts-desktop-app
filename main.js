@@ -4,20 +4,41 @@ const { shell, app, Tray, Menu, BrowserWindow, globalShortcut } = electron;
 const HOMEPAGE = "https://play.pocketcasts.com/podcasts"
 const fs = require('fs');
 
+// Wayland compositors give the app no control over minimizing:
+// a compositor-initiated minimize delivers no Electron event,
+// isMinimized() stays false while KWin reports minimized=true,
+// and setMinimizable(false) is ignored (verified on Electron 44
+// and 45.6.2, Plasma 6 Wayland; matches the official docs:
+// "On Wayland, 'minimized' is not currently a supported state"
+// and "On Linux the setter is a no-op"). So "minimize to tray" can only
+// work where the minimize event is delivered (X11, macOS,
+// Windows); on Wayland the option is shown disabled.
+const ozonePlatform = process.argv.find(a => a.startsWith('--ozone-platform='))?.split('=')[1];
+const ozoneHint = process.argv.find(a => a.startsWith('--ozone-platform-hint='))?.split('=')[1]
+    || process.env.ELECTRON_OZONE_PLATFORM_HINT;
+const forcedX11 = ozonePlatform === 'x11' || (!ozonePlatform && ozoneHint === 'x11');
+const isWayland = process.platform === 'linux' && !forcedX11 &&
+    (!!process.env.WAYLAND_DISPLAY || process.env.XDG_SESSION_TYPE === 'wayland');
+
 let iconPath = path.join(__dirname, 'tray-icon.png');
 let mainWindow;
 let appIcon = null;
+let isQuitting = false;
 
 class Store {
   constructor(opts) {
+      this.defaults = opts.defaults;
       const userDataPath = (electron.app || electron.remote.app).getPath('userData');
       this.path = path.join(userDataPath, opts.configName + '.json');
 
-      this.data = parseDataFile(this.path, opts.defaults);
+      this.data = parseDataFile(this.path, {});
   }
 
   get(key) {
-      return this.data[key];
+      if (Object.prototype.hasOwnProperty.call(this.data, key)) {
+          return this.data[key];
+      }
+      return this.defaults[key];
   }
 
   set(key, val) {
@@ -28,7 +49,11 @@ class Store {
 
 function parseDataFile(filePath, defaults) {
   try {
-      return JSON.parse(fs.readFileSync(filePath));
+      const parsed = JSON.parse(fs.readFileSync(filePath));
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+          return parsed;
+      }
+      return defaults;
   } catch (error) {
       return defaults;
   }
@@ -43,12 +68,29 @@ function getValidatedWindowDimension(dimen) {
 const gotTheLock = app.requestSingleInstanceLock();
 if (!gotTheLock) { app.quit(); }
 
+function showWindow() {
+  if (!mainWindow || mainWindow.isDestroyed()) return;
+  if (mainWindow.isMinimized()) mainWindow.restore();
+  mainWindow.show();
+  mainWindow.focus();
+}
+
+app.on('second-instance', showWindow);
+app.on('activate', showWindow);
+
+app.on('before-quit', () => {
+  isQuitting = true;
+});
+
 app.on( "ready", () => {
   const userPrefs = new Store({
     configName: 'prefs',
     defaults: {
-      windowWidth: 1200, 
-      windowHeight: 900
+      windowWidth: 1200,
+      windowHeight: 900,
+      windowMaximized: false,
+      closeToTray: true,
+      minimizeToTray: false
     }
   });
 
@@ -68,52 +110,102 @@ app.on( "ready", () => {
   }
 
   mainWindow.show()
-  
-  var contextMenu = Menu.buildFromTemplate([
-    { 
-      label: 'Show',
-      click: function(){
-        mainWindow.show();
-      }
-    },
-    { 
-      type: 'separator' 
-    },
-    { 
-      label: 'Play / Pause',
-      click: function(){
-		    mainWindow.webContents.executeJavaScript( "document.querySelector( '.play_pause_button' ).click()");
-      }
-    },
-    { 
-      label: 'Skip forward 30 sec',
-      click: function(){
-		    mainWindow.webContents.executeJavaScript( "document.querySelector( '.skip_forward_button' ).click()");
-      }
-    },
-    { 
-      label: 'Skip back 15 sec',
-      click: function(){
-		    mainWindow.webContents.executeJavaScript( "document.querySelector( '.skip_back_button' ).click()");
-      }
-    },
-    { 
-      type: 'separator' 
-    },
-    { 
-      label: 'Quit',
-      accelerator: 'Alt+F4',
-      click: function(){
-        app.quit();
-      }
+
+  function tap(selector) {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    mainWindow.webContents
+      .executeJavaScript(`document.querySelector(${JSON.stringify(selector)})?.click()`)
+      .catch(() => {});
+  }
+
+  function toggleWindow() {
+    if (!mainWindow || mainWindow.isDestroyed()) return;
+    if (mainWindow.isVisible()) {
+      mainWindow.hide();
+    } else {
+      showWindow();
     }
-  ]);
+  }
+
+  function buildTrayMenu() {
+    const visible = mainWindow && !mainWindow.isDestroyed() && mainWindow.isVisible();
+    return Menu.buildFromTemplate([
+      {
+        label: visible ? 'Hide' : 'Show',
+        click: toggleWindow
+      },
+      {
+        type: 'separator'
+      },
+      {
+        label: 'Play / Pause',
+        click: function(){
+          tap('.play_pause_button');
+        }
+      },
+      {
+        label: 'Skip forward 30 sec',
+        click: function(){
+          tap('.skip_forward_button');
+        }
+      },
+      {
+        label: 'Skip back 15 sec',
+        click: function(){
+          tap('.skip_back_button');
+        }
+      },
+      {
+        type: 'separator'
+      },
+      {
+        label: 'Close to tray',
+        type: 'checkbox',
+        checked: userPrefs.get('closeToTray') === true,
+        click: function(item){
+          userPrefs.set('closeToTray', item.checked);
+          refreshTrayMenu();
+        }
+      },
+      {
+        label: 'Minimize to tray',
+        type: 'checkbox',
+        enabled: !isWayland,
+        checked: userPrefs.get('minimizeToTray') === true && !isWayland,
+        click: function(item){
+          userPrefs.set('minimizeToTray', item.checked);
+          refreshTrayMenu();
+        }
+      },
+      {
+        type: 'separator'
+      },
+      {
+        label: 'Quit',
+        accelerator: 'Alt+F4',
+        click: function(){
+          isQuitting = true;
+          app.quit();
+        }
+      }
+    ]);
+  }
+
+  function refreshTrayMenu() {
+    if (appIcon) {
+      appIcon.setContextMenu(buildTrayMenu());
+    }
+  }
+
   if (iconPath.includes('/app.asar/')){
 		iconPath = iconPath.replace('/app.asar/', '/')
   }
   appIcon = new Tray(iconPath);
   appIcon.setToolTip('Pocket Casts');
-  appIcon.setContextMenu(contextMenu);
+  appIcon.setContextMenu(buildTrayMenu());
+
+  // Left-click restores the window; the menu above stays on right-click.
+  appIcon.on('click', showWindow);
 
 	mainWindow.setMenuBarVisibility( false );
 	mainWindow.loadURL( HOMEPAGE );
@@ -137,7 +229,24 @@ app.on( "ready", () => {
 	globalShortcut.register( 'MediaNextTrack', () => {
 		mainWindow.webContents.executeJavaScript( "document.querySelector( '.skip_forward_button' ).click()");
   });
-  
+
+  mainWindow.on('close', (event) => {
+    if (!isQuitting && userPrefs.get('closeToTray')) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
+  mainWindow.on('minimize', (event) => {
+    if (!isQuitting && !isWayland && userPrefs.get('minimizeToTray')) {
+      event.preventDefault();
+      mainWindow.hide();
+    }
+  });
+
+  mainWindow.on('show', refreshTrayMenu);
+  mainWindow.on('hide', refreshTrayMenu);
+
   mainWindow.on( "resize", () => {
     let { width, height } = mainWindow.getBounds();
 
