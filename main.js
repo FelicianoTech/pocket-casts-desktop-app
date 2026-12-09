@@ -1,8 +1,16 @@
 const electron = require( "electron" );
 const path = require('path');
-const { shell, app, Tray, Menu, BrowserWindow, globalShortcut } = electron;
-const HOMEPAGE = "https://play.pocketcasts.com/podcasts"
+const { shell, app, Tray, Menu, BrowserWindow } = electron;
+const HOMEPAGE = "https://pocketcasts.com/podcasts"
+const HOMEPAGE_ORIGIN = new URL(HOMEPAGE).origin;
 const fs = require('fs');
+
+// Inside Flatpak the desktop entry is tech.feliciano.pocket-casts.desktop
+// while the default app_id would be pocket-casts. Match the Flatpak id;
+// inert on every other packaging format where FLATPAK_ID is unset.
+if (process.env.FLATPAK_ID) {
+  app.setDesktopName(`${process.env.FLATPAK_ID}.desktop`);
+}
 
 let iconPath = path.join(__dirname, 'tray-icon.png');
 let mainWindow;
@@ -119,25 +127,16 @@ app.on( "ready", () => {
 	mainWindow.loadURL( HOMEPAGE );
 
 	mainWindow.webContents.on( "will-navigate", ( ev, url ) => {
-		parts = url.split( '/' );
-
-		if( parts[0] + "//" + parts[2] != HOMEPAGE ){
+		let parsed = null;
+		try { parsed = new URL(url); } catch (e) { parsed = null; }
+		if( !parsed || parsed.origin !== HOMEPAGE_ORIGIN ){
 			ev.preventDefault();
-			shell.openExternal( url );
+			if( parsed && (parsed.protocol === 'https:' || parsed.protocol === 'http:') ){
+				shell.openExternal( url );
+			}
 		}
 	});
 
-	// Register media controls
-	globalShortcut.register( 'MediaPlayPause', () => {
-		mainWindow.webContents.executeJavaScript( "document.querySelector( '.play_pause_button' ).click()");
-	});
-	globalShortcut.register( 'MediaPreviousTrack', () => {
-		mainWindow.webContents.executeJavaScript( "document.querySelector( '.skip_back_button' ).click()");
-	});
-	globalShortcut.register( 'MediaNextTrack', () => {
-		mainWindow.webContents.executeJavaScript( "document.querySelector( '.skip_forward_button' ).click()");
-  });
-  
   mainWindow.on( "resize", () => {
     let { width, height } = mainWindow.getBounds();
 
