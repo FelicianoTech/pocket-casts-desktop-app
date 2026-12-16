@@ -9,6 +9,7 @@ module.exports = {
 			config: {
 				options: {
 					productName: "Pocket Casts",
+					genericName: "Podcast Player",
 					maintainer: "Ricardo N Feliciano",
 					homepage: "https://www.Feliciano.Tech",
 					icon: "img/icon-x512.png",
@@ -21,6 +22,7 @@ module.exports = {
 			config: {
 				options: {
 					productName: "Pocket Casts",
+					genericName: "Podcast Player",
 					homepage: "https://www.Feliciano.Tech",
 					icon: "img/icon-x512.png",
 					categories: ["Audio", "AudioVideo"]
