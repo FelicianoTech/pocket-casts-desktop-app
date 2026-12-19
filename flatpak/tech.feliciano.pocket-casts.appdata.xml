@@ -20,6 +20,11 @@
   </screenshots>
   <content_rating type="oars-1.1" />
   <releases>
+    <release version="0.15.0" date="2026-12-19">
+      <description>
+        <p>A bunch of dep security updates and usability updates by contributor nichu42.</p>
+      </description>
+    </release>
     <release version="0.14.0" date="2026-09-14">
       <description>
         <p>Updates Electron to v44.3.0.</p>
