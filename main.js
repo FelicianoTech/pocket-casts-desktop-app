@@ -228,16 +228,10 @@ app.on( "ready", () => {
 		}
 	});
 
-	// Register media controls
-	globalShortcut.register( 'MediaPlayPause', () => {
-		mainWindow.webContents.executeJavaScript( "document.querySelector( '.play_pause_button' ).click()");
-	});
-	globalShortcut.register( 'MediaPreviousTrack', () => {
-		mainWindow.webContents.executeJavaScript( "document.querySelector( '.skip_back_button' ).click()");
-	});
-	globalShortcut.register( 'MediaNextTrack', () => {
-		mainWindow.webContents.executeJavaScript( "document.querySelector( '.skip_forward_button' ).click()");
-  });
+	// Media keys are handled by Chromium's built-in MPRIS support; no
+	// global shortcuts are registered here. A process-wide grab would
+	// steal the keys system-wide (even while the app sits in the tray)
+	// and depends on pocketcasts.com DOM class names.
 
   mainWindow.on('close', (event) => {
     if (!isQuitting && userPrefs.get('closeToTray')) {
