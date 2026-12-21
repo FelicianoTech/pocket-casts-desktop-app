@@ -13,6 +13,7 @@ module.exports = {
 					maintainer: "Ricardo N Feliciano",
 					homepage: "https://www.Feliciano.Tech",
 					icon: "img/icon-x512.png",
+					desktopTemplate: "forge.deb.desktop",
 					categories: ["Audio", "AudioVideo"]
 				}
 			}
@@ -25,6 +26,7 @@ module.exports = {
 					genericName: "Podcast Player",
 					homepage: "https://www.Feliciano.Tech",
 					icon: "img/icon-x512.png",
+					desktopTemplate: "forge.rpm.desktop",
 					categories: ["Audio", "AudioVideo"]
 				}
 			}

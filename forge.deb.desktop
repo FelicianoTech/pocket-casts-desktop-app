@@ -1,0 +1,11 @@
+[Desktop Entry]
+Name=<%= productName %>
+Comment=<%= description %>
+GenericName=<%= genericName %>
+Exec=<%= name %> %U
+Icon=<%= name %>
+StartupWMClass=pocket-casts
+Type=Application
+Terminal=false
+StartupNotify=true
+Categories=<%= categories.join(';') %>;
