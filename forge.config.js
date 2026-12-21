@@ -12,7 +12,16 @@ module.exports = {
 					genericName: "Podcast Player",
 					maintainer: "Ricardo N Feliciano",
 					homepage: "https://www.Feliciano.Tech",
-					icon: "img/icon-x512.png",
+					icon: {
+						'16x16': "img/icons/16.png",
+						'24x24': "img/icons/24.png",
+						'32x32': "img/icons/32.png",
+						'48x48': "img/icons/48.png",
+						'64x64': "img/icons/64.png",
+						'128x128': "img/icons/128.png",
+						'256x256': "img/icons/256.png",
+						'512x512': "img/icons/512.png"
+					},
 					categories: ["Audio", "AudioVideo"]
 				}
 			}
@@ -24,7 +33,16 @@ module.exports = {
 					productName: "Pocket Casts",
 					genericName: "Podcast Player",
 					homepage: "https://www.Feliciano.Tech",
-					icon: "img/icon-x512.png",
+					icon: {
+						'16x16': "img/icons/16.png",
+						'24x24': "img/icons/24.png",
+						'32x32': "img/icons/32.png",
+						'48x48': "img/icons/48.png",
+						'64x64': "img/icons/64.png",
+						'128x128': "img/icons/128.png",
+						'256x256': "img/icons/256.png",
+						'512x512': "img/icons/512.png"
+					},
 					categories: ["Audio", "AudioVideo"]
 				}
 			}
